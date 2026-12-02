@@ -38,6 +38,7 @@ yarn-error.log*
 
 # Checkout-local tool state
 /.wrangler/
+/.vercel/
 /.sites-runtime/
 
 # Workspace scaffolding and publication archives
@@ -54,5 +55,9 @@ __pycache__/
 session-*
 *.session
 downloads/
+mobile-test.png
 *.cookies
 cookies*.txt
+
+.vercel
+.env*

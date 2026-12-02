@@ -20,7 +20,7 @@ document.querySelector('#paste').addEventListener('click', async () => {
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function selectTab(tab) {
   tabs.forEach(button => {button.setAttribute('aria-selected', String(button === tab)); button.tabIndex = button === tab ? 0 : -1;});
-  input.placeholder = tab.dataset.type === 'All' ? 'Paste an Instagram link here…' : `Paste an Instagram ${tab.dataset.type.toLowerCase()} link…`;
+  input.placeholder = tab.dataset.type === 'All' ? 'Paste Instagram link…' : `Paste ${tab.dataset.type.toLowerCase()} link…`;
   document.querySelector('#type-hint').textContent = tab.dataset.type === 'Stories' ? 'Stories need a live link and a configured server session.' : 'Paste a direct link from a public Instagram account.';
 }
 tabs.forEach((button, index) => {

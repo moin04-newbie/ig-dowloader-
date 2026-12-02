@@ -9,6 +9,7 @@
 *.cookies
 cookies*.txt
 downloads
+mobile-test.png
 tests
 __pycache__
 *.pyc
