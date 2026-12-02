@@ -45,6 +45,8 @@ Set `INSTAGRAM_USERNAME` and `INSTAGRAM_SESSION_FILE` in `.env` and restart the 
 
 Set `DOWNLOAD_SIGNING_KEY` to a long random value for deployed or multi-worker use. A random process-local key is generated if it is blank.
 
+Keep local secrets in the ignored `.env` file, and configure deployed secrets separately in Vercel project environment variables. The browser-side `web/config.js` is public and must never contain passwords, API keys, session cookies, or signing keys. If a real credential is committed or otherwise disclosed, revoke or rotate it with its provider; a subsequent commit or history rewrite cannot invalidate an exposed credential.
+
 ## Dependencies
 
 `requirements.txt` contains the libraries used by this app. `requirements-optional.txt` contains the remaining requested scraping, browser and media processing tools, which are not needed or installed by default. No FFmpeg installation is needed for direct MP4 and image downloads. Audio conversion, browser extraction and editing are not part of this version.

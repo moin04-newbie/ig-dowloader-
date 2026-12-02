@@ -2,6 +2,10 @@
 .git
 .sites-runtime
 .env*
+*.pem
+*.key
+*.p12
+*.pfx
 *.session
 session-*
 node_modules
