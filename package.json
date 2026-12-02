@@ -1,0 +1,1 @@
+{"name":"instakeep","private":true,"type":"module","scripts":{"build":"node build.mjs","check":"node --check web/app.js"}}

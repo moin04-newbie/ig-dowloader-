@@ -1,0 +1,8 @@
+.venv
+.git
+.sites-runtime
+.env*
+*.session
+session-*
+node_modules
+dist

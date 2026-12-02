@@ -1,0 +1,11 @@
+.venv
+.git
+.env
+.env.*
+downloads
+tests
+__pycache__
+*.pyc
+*.session
+session-*
+requirements-optional.txt

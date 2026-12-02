@@ -1,0 +1,23 @@
+# Optional tools from the requested list. Not required by the running app.
+# Install separately only when implementing features that use them.
+instagrapi
+requests
+aiohttp
+beautifulsoup4
+lxml
+scrapy
+playwright
+selenium
+crawl4ai
+ffmpeg-python
+imageio-ffmpeg
+moviepy
+opencv-python
+pillow
+mutagen
+numpy
+tenacity
+tqdm
+loguru
+aiofiles
+orjson
