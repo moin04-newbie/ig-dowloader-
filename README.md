@@ -106,3 +106,7 @@ The Dockerfile deploys the complete Python app on port 8000. Run it behind HTTPS
 For a separately hosted frontend, set `INSTAKEEP_API_BASE` in `web/config.js` to the backend HTTPS origin and set `ALLOWED_ORIGINS` on the backend to the frontend origin. The earlier Sites preview only hosts static frontend assets; it cannot execute this Python backend.
 
 Only save media you own or have permission to download. Independent of Instagram and Meta.
+
+## Flutter mobile app
+
+The mobile migration is in [flutter_app](flutter_app/README.md). It uses this project's Python backend; see its README for Flutter setup, backend configuration, and Android build instructions.
