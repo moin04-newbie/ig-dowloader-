@@ -20,8 +20,8 @@ document.querySelector('#paste').addEventListener('click', async () => {
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function selectTab(tab) {
   tabs.forEach(button => {button.setAttribute('aria-selected', String(button === tab)); button.tabIndex = button === tab ? 0 : -1;});
-  input.placeholder = tab.dataset.type === 'All' ? 'Paste Instagram link…' : `Paste ${tab.dataset.type.toLowerCase()} link…`;
-  document.querySelector('#type-hint').textContent = tab.dataset.type === 'Stories' ? 'Stories need a live link and a configured server session.' : 'Paste a direct link from a public Instagram account.';
+  input.placeholder = tab.dataset.type === 'All' ? 'Paste Instagram or Facebook link…' : `Paste ${tab.dataset.type.toLowerCase()} link…`;
+  document.querySelector('#type-hint').textContent = tab.dataset.type === 'Stories' ? 'Instagram Stories need a live link and a configured server session.' : 'Paste a link to public Instagram or Facebook media.';
 }
 tabs.forEach((button, index) => {
   button.tabIndex = index === 0 ? 0 : -1;
@@ -39,8 +39,10 @@ form.addEventListener('submit', async event => {
   try {
     const value = input.value.trim();
     url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
-    if (!['instagram.com', 'www.instagram.com', 'm.instagram.com'].includes(url.hostname) || url.username || url.password || url.port || !/^\/(p|reel|reels|tv|stories)\//.test(url.pathname)) throw new Error();
-  } catch { message('Paste a direct Instagram post, Reel, Story or Highlight link.'); input.focus(); return; }
+    const instagram = ['instagram.com', 'www.instagram.com', 'm.instagram.com'].includes(url.hostname) && /^\/(p|reel|reels|tv|stories)\//.test(url.pathname);
+    const facebook = ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'fb.watch', 'www.fb.watch'].includes(url.hostname);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port || !(instagram || facebook)) throw new Error();
+  } catch { message('Paste a public Instagram or Facebook media link.'); input.focus(); return; }
   busy = true; submit.disabled = true; results.hidden = true; grid.replaceChildren();
   message('Finding your media. This can take a few moments…', true);
   const controller = new AbortController();
@@ -61,6 +63,6 @@ form.addEventListener('submit', async event => {
       card.append(label, link); grid.append(card);
     }
     status.hidden = true; results.hidden = false; results.scrollIntoView({behavior:'smooth', block:'nearest'});
-  } catch (error) {message(error.name === 'AbortError' ? 'Instagram took too long to respond. Please try again shortly.' : error instanceof TypeError ? 'The download server could not be reached. Try again later.' : error.message);}
+  } catch (error) {message(error.name === 'AbortError' ? 'The media lookup took too long. Please try again shortly.' : error instanceof TypeError ? 'The download server could not be reached. Try again later.' : error.message);}
   finally {clearTimeout(timer); busy = false; submit.disabled = false;}
 });

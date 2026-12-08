@@ -19,6 +19,8 @@ If your terminal blocks PowerShell scripts, run these commands instead:
 
 Open **http://127.0.0.1:8000**. Paste a direct public Instagram link and choose Find media, then Download.
 
+The same box accepts supported public Facebook photo, album, video, Reel, post, and share links. The backend resolves Facebook share redirects only through allowed Facebook hosts, tries gallery-dl for photos and yt-dlp for videos, and streams accessible media. Facebook may require authentication or block individual items even when publicly visible; no visitor credentials are used. A text-only post has no downloadable media in this version. ZIP downloads, MP3 conversion and caption export are not implemented.
+
 The My library section stores a copy of each new download in the current browser using IndexedDB. Items expire 10 days after saving. The site removes expired items on load, when the tab becomes visible, and once per minute while it is visible. A browser cannot run this cleanup while the site is closed, so expired items are removed on the next visit. Deleting from the library cannot delete files already saved in the device's Downloads folder. The library is separate for each browser and device; clearing browser data can erase it. Storage may be unavailable or full, and large downloads require enough browser memory and storage. Files downloaded before this feature are not automatically imported.
 
 ## Download engines

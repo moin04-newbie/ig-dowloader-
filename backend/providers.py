@@ -45,6 +45,7 @@ def extract_ytdlp(url, allow_url):
         '--no-warnings', '--quiet', '--socket-timeout', '12',
         '--retries', '0', '--extractor-retries', '0',
         '--playlist-end', '100', '--format', 'best[ext=mp4]/best',
+        *(['--use-extractors', 'Facebook,FacebookReel'] if 'facebook.com' in (urlparse(url).hostname or '') else []),
         '--', url,
     ])
     entries = data.get('entries') or [data]
@@ -63,7 +64,7 @@ def extract_ytdlp(url, allow_url):
         })
     if not items:
         raise RuntimeError('No directly downloadable video was returned')
-    return {'author': data.get('uploader_id') or data.get('channel') or data.get('uploader') or 'Instagram', 'items': items, 'engine': 'yt-dlp'}
+    return {'author': data.get('uploader_id') or data.get('channel') or data.get('uploader') or 'Unknown', 'items': items, 'engine': 'yt-dlp'}
 
 
 def extract_gallery(url, allow_url):
@@ -72,7 +73,7 @@ def extract_gallery(url, allow_url):
         '-o', 'extractor.retries=0', '-o', 'extractor.timeout=12',
         '--', url,
     ])
-    items, author = [], 'Instagram'
+    items, author = [], 'Unknown'
     for message in messages:
         if not isinstance(message, list) or len(message) != 3 or message[0] != 3:
             continue
@@ -99,7 +100,9 @@ def extract_gallery(url, allow_url):
 def resolve_public(url, allow_url):
     # Gallery first for /p/: yt-dlp can omit still images from mixed carousels.
     path = urlparse(url).path
-    providers = (('gallery-dl', extract_gallery),) if path.startswith('/p/') else (('yt-dlp', extract_ytdlp), ('gallery-dl', extract_gallery))
+    facebook = (urlparse(url).hostname or '').endswith('facebook.com')
+    gallery_first = path.startswith('/p/') or (facebook and (path.startswith('/photo') or path.startswith('/media/set') or '/posts/' in path))
+    providers = (('gallery-dl', extract_gallery), ('yt-dlp', extract_ytdlp)) if facebook and gallery_first else (('gallery-dl', extract_gallery),) if gallery_first else (('yt-dlp', extract_ytdlp), ('gallery-dl', extract_gallery))
     certificate_error = False
     for name, provider in providers:
         try:

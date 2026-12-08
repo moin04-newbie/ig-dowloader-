@@ -14,7 +14,7 @@ import threading
 import time
 from itertools import islice
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs, urlencode, urljoin
 from dotenv import load_dotenv
 from backend.providers import resolve_public, ProviderCertificateError
 
@@ -58,8 +58,12 @@ def parse_link(value):
         port = parsed.port
     except ValueError:
         raise HTTPException(400, 'Invalid Instagram link.')
-    if parsed.scheme not in ('https', 'http') or parsed.hostname not in ('instagram.com', 'www.instagram.com', 'm.instagram.com') or parsed.username or parsed.password or port:
-        raise HTTPException(400, 'Paste a valid instagram.com post, Reel, Story or Highlight link.')
+    if parsed.scheme not in ('https', 'http') or parsed.username or parsed.password or port:
+        raise HTTPException(400, 'Paste a valid Instagram or Facebook link.')
+    if parsed.hostname in ('facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'fb.watch', 'www.fb.watch'):
+        return 'facebook', normalize_facebook(value)
+    if parsed.hostname not in ('instagram.com', 'www.instagram.com', 'm.instagram.com'):
+        raise HTTPException(400, 'Paste a valid Instagram or Facebook link.')
     match = re.fullmatch(r'/(p|reel|reels|tv)/([A-Za-z0-9_-]+)/?', parsed.path)
     if match:
         return 'post', match[2]
@@ -70,6 +74,60 @@ def parse_link(value):
     if match:
         return 'story', (match[1], int(match[2]))
     raise HTTPException(400, 'Use a direct post, Reel, Story or Highlight link. Profile and share-shortcut links are not supported.')
+
+
+def normalize_facebook(value, allow_share=True):
+    parsed = urlparse(value)
+    try:
+        valid = parsed.scheme in ('https', 'http') and parsed.hostname in ('facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'fb.watch', 'www.fb.watch') and not parsed.username and not parsed.password and not parsed.port
+    except ValueError:
+        valid = False
+    if not valid:
+        raise HTTPException(400, 'Invalid Facebook link.')
+    path = parsed.path
+    short = parsed.hostname in ('fb.watch', 'www.fb.watch')
+    is_share = short or bool(re.fullmatch(r'/share/(?:p|r|v)/[A-Za-z0-9_-]+/?', path))
+    if is_share:
+        if not allow_share or (short and not re.fullmatch(r'/[A-Za-z0-9_-]+/?', path)):
+            raise HTTPException(400, 'Unsupported Facebook share link.')
+        return 'https://' + parsed.hostname + path
+    query = parse_qs(parsed.query)
+    clean = {}
+    for key in ('v', 'fbid', 'id', 'set', 'story_fbid'):
+        if key in query:
+            candidate = query[key][0]
+            if not re.fullmatch(r'[A-Za-z0-9_.:-]{1,120}', candidate):
+                raise HTTPException(400, 'Invalid Facebook link.')
+            clean[key] = candidate
+    direct = (
+        re.fullmatch(r'/reel/\d+/?', path)
+        or re.fullmatch(r'/(?:[A-Za-z0-9._-]+/)?videos/(?:[A-Za-z0-9._-]+/)?\d+/?', path)
+        or re.fullmatch(r'/[A-Za-z0-9._-]+/posts/[A-Za-z0-9._-]+/?', path)
+        or (re.fullmatch(r'/watch/?', path) and 'v' in clean)
+        or (re.fullmatch(r'/photo(?:\.php)?/?', path) and 'fbid' in clean)
+        or (path == '/permalink.php' and 'story_fbid' in clean and 'id' in clean)
+        or (re.fullmatch(r'/media/set/?', path) and 'set' in clean)
+    )
+    if not direct:
+        raise HTTPException(400, 'Use a direct Facebook post, photo, video, Reel, album or share link.')
+    return 'https://www.facebook.com' + path + ('?' + urlencode(clean) if clean else '')
+
+
+def resolve_facebook_redirect(url):
+    # Follow only redirects to explicitly trusted Facebook hosts; never forward credentials.
+    for _ in range(4):
+        parsed = urlparse(url)
+        if parsed.hostname not in ('fb.watch', 'www.fb.watch') and not parsed.path.startswith('/share/'):
+            return normalize_facebook(url, allow_share=False)
+        try:
+            response = httpx.get(url, follow_redirects=False, timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
+        except httpx.HTTPError:
+            raise HTTPException(502, 'Could not open this Facebook share link. Try copying the direct post link.')
+        location = response.headers.get('location')
+        if response.status_code not in (301, 302, 303, 307, 308) or not location:
+            raise HTTPException(502, 'Facebook did not provide a direct link. Try copying the post link again.')
+        url = normalize_facebook(urljoin(url, location))
+    raise HTTPException(400, 'Too many Facebook redirects.')
 
 
 def safe_media_url(value):
@@ -160,6 +218,16 @@ def resolve(body: ResolveRequest, request: Request):
     if not SLOTS.acquire(blocking=False):
         raise HTTPException(503, 'The downloader is busy. Please try again shortly.')
     try:
+        if kind == 'facebook':
+            facebook_url = resolve_facebook_redirect(identifier)
+            public = resolve_cached(facebook_url)
+            if not public:
+                raise HTTPException(502, 'Facebook could not return this media. It may be private, require login, or be temporarily unavailable.')
+            media = []
+            for i, item in enumerate(public['items']):
+                filename = f'facebook-{hashlib.sha256(facebook_url.encode()).hexdigest()[:12]}-{i + 1}.{item["extension"]}'
+                media.append({'type': item['type'], 'preview': item['preview'], 'token': sign_media(item['url'], filename), 'filename': filename})
+            return {'author': public['author'], 'items': media, 'engine': public['engine'], 'platform': 'facebook'}
         if kind == 'post':
             # Canonicalize before invoking external libraries; discard tracking queries.
             route = 'reel' if '/reel' in body.url else 'tv' if '/tv/' in body.url else 'p'
